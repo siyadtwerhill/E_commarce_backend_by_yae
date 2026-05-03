@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Models\Vendor;
+use Illuminate\Http\Request;
+
+class VendorController extends Controller
+{
+
+    public function index()
+    {
+        $vendors = Vendor::with('user')->get();
+        return response()->json($vendors);
+    }
+
+    /**
+     * Deny vendor access: mark profile rejected and demote user to customer (Admin only).
+     */
+    public function reject(string $id)
+    {
+        $vendor = Vendor::with('user')->findOrFail($id);
+
+        if ($vendor->status === Vendor::STATUS_REJECTED) {
+            return response()->json([
+                'message' => 'Vendor is already rejected',
+            ], 400);
+        }
+
+        $vendor->update(['status' => Vendor::STATUS_REJECTED]);
+
+        $user = $vendor->user;
+        if ($user && $user->role === User::ROLE_VENDOR) {
+            $user->update(['role' => User::ROLE_CUSTOMER]);
+        }
+
+        return response()->json([
+            'message' => 'Vendor rejected successfully',
+            'vendor' => $vendor->fresh(),
+            'user' => $user?->fresh(),
+        ]);
+    }
+
+    /**
+     * Temporarily block vendor portal access; user keeps vendor role (Admin only).
+     */
+    public function suspend(string $id)
+    {
+        $vendor = Vendor::with('user')->findOrFail($id);
+
+        if ($vendor->status === Vendor::STATUS_SUSPENDED) {
+            return response()->json([
+                'message' => 'Vendor is already suspended',
+            ], 400);
+        }
+
+        if ($vendor->status === Vendor::STATUS_REJECTED) {
+            return response()->json([
+                'message' => 'Rejected vendors cannot be suspended',
+            ], 400);
+        }
+
+        $vendor->update(['status' => Vendor::STATUS_SUSPENDED]);
+
+        return response()->json([
+            'message' => 'Vendor suspended successfully',
+            'vendor' => $vendor->fresh(),
+            'user' => $vendor->user?->fresh(),
+        ]);
+    }
+
+    /**
+     * Restore a suspended vendor to active (Admin only).
+     */
+    public function activate(string $id)
+    {
+        $vendor = Vendor::with('user')->findOrFail($id);
+
+        if ($vendor->status === Vendor::STATUS_APPROVED) {
+            return response()->json([
+                'message' => 'Vendor is already active',
+            ], 400);
+        }
+
+        if ($vendor->status !== Vendor::STATUS_SUSPENDED) {
+            return response()->json([
+                'message' => 'Only suspended vendors can be reactivated here. For rejected accounts, promote the user again with make-vendor.',
+            ], 400);
+        }
+
+        $vendor->update(['status' => Vendor::STATUS_APPROVED]);
+
+        return response()->json([
+            'message' => 'Vendor reactivated successfully',
+            'vendor' => $vendor->fresh(),
+            'user' => $vendor->user?->fresh(),
+        ]);
+    }
+    /**
+     * 📦 Get current vendor profile
+     */
+    public function me(Request $request)
+    {
+        $user = $request->user();
+
+        $vendor = $user->vendor;
+
+        if (!$vendor) {
+            return response()->json([
+                'message' => 'Vendor profile not found'
+            ], 404);
+        }
+
+        if ($vendor->status === Vendor::STATUS_SUSPENDED) {
+            return response()->json([
+                'message' => 'Vendor account is suspended',
+            ], 403);
+        }
+
+        if ($vendor->status === Vendor::STATUS_REJECTED) {
+            return response()->json([
+                'message' => 'Vendor account is not active',
+            ], 403);
+        }
+
+        return response()->json([
+            'message' => 'Vendor profile fetched successfully',
+            'vendor' => $vendor,
+            'user' => $user
+        ]);
+    }
+
+    /**
+     * ✏️ Update vendor business info
+     */
+    public function update(Request $request)
+    {
+        $user = $request->user();
+
+        $vendor = $user->vendor;
+
+        if (!$vendor) {
+            return response()->json([
+                'message' => 'Vendor profile not found'
+            ], 404);
+        }
+
+        if ($vendor->status === Vendor::STATUS_SUSPENDED) {
+            return response()->json([
+                'message' => 'Vendor account is suspended',
+            ], 403);
+        }
+
+        if ($vendor->status === Vendor::STATUS_REJECTED) {
+            return response()->json([
+                'message' => 'Vendor account is not active',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'business_name' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:30',
+        ]);
+
+        $vendor->update($validated);
+
+        return response()->json([
+            'message' => 'Vendor updated successfully',
+            'vendor' => $vendor
+        ]);
+    }
+}
