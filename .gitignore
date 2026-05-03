@@ -1,19 +1,46 @@
-/.phpunit.cache
+# Dependencies
 /node_modules
-/public/build
-/public/hot
-/public/storage
-/storage/*.key
 /vendor
+
+# Environment files
 .env
 .env.backup
 .env.production
+
+# Laravel storage
+/public/storage
+/storage/*.key
+/storage/app/public
+/storage/logs
+/storage/framework/cache
+/storage/framework/sessions
+/storage/framework/views
+
+# Build outputs
+/public/build
+/public/hot
+/dist
+
+# PHPUnit
 .phpunit.result.cache
+
+# Logs
+npm-debug.log
+yarn-error.log
+
+# Laravel / server
 Homestead.json
 Homestead.yaml
 auth.json
-npm-debug.log
-yarn-error.log
-/.fleet
+
+# IDE / editors
 /.idea
 /.vscode
+/.fleet
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# SQLite (if used)
+*.sqlite*
