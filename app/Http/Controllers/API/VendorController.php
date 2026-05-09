@@ -3,12 +3,56 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Models\OrderItem;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Http\Request;
 
 class VendorController extends Controller
 {
+    /**
+     * GET /vendor/orders
+     * Return only order items that belong to the authenticated vendor.
+     */
+    public function orders(Request $request)
+    {
+        $vendor = $request->user()->vendor;
+
+        if (!$vendor) {
+            return response()->json([
+                'message' => 'Vendor profile not found',
+            ], 404);
+        }
+
+        $orderItems = OrderItem::with(['order', 'product.images'])
+            ->where('vendor_id', $vendor->id)
+            ->latest()
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'order_id' => $item->order_id,
+                    'order_number' => $item->order?->order_number,
+                    'order_status' => $item->order?->status,
+                    'payment_status' => $item->order?->payment_status,
+                    'product_id' => $item->product_id,
+                    'product_name' => $item->product_name,
+                    'quantity' => $item->quantity,
+                    'price' => (float) $item->price,
+                    'subtotal' => (float) $item->subtotal,
+                    'primary_image_url' => $item->product?->primary_image_url,
+                    'ordered_at' => $item->created_at,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'message' => 'Vendor orders fetched successfully',
+            'vendor_id' => $vendor->id,
+            'total_revenue' => $orderItems->sum('subtotal'),
+            'total_items' => $orderItems->count(),
+            'orders' => $orderItems,
+        ]);
+    }
 
     public function index()
     {
